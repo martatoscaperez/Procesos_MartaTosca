@@ -20,6 +20,14 @@ export function saldos(registros) {
   for(const d of deben) for(const c of cobran) {const importe=Math.min(d.importe,c.importe); if(importe) deudas.push({deudor:d.id,nombreDeudor:nombres.get(d.id),acreedor:c.id,nombreAcreedor:nombres.get(c.id),importe});d.importe-=importe;c.importe-=importe;}
   return deudas;
 }
+// Deudas sin saldar en las que participa un miembro, ya sea como deudor o como acreedor.
+export function deudasPendientes(registros, miembro) {
+  return saldos(registros).filter(d=>d.deudor===miembro||d.acreedor===miembro);
+}
+function describirDeudas(deudas, miembro, moneda) {
+  const formato=new Intl.NumberFormat('es-ES',{style:'currency',currency:moneda||'EUR'});
+  return deudas.map(d=>d.deudor===miembro?`debes ${formato.format(d.importe/100)} a ${d.nombreAcreedor}`:`${d.nombreDeudor} te debe ${formato.format(d.importe/100)}`).join(' y ');
+}
 export function crearFinanzas(repositorio, hogares) {
   return {
     async consultar(id,email) {await hogares.consultar(id,email);return repositorio.operar(id,rs=>({movimientos:rs,saldos:saldos(rs)}),false);},
@@ -49,6 +57,16 @@ export function crearFinanzas(repositorio, hogares) {
         if(existente) rs.splice(rs.indexOf(existente),1,registro);else rs.push(registro);
         return {guardado:true};
       });
+    },
+    // Impide salir del piso con cuentas abiertas: después nadie podría saldarlas ni editar esos gastos.
+    async comprobarSalida(id,email) {
+      let hogar;
+      try {hogar=await hogares.consultar(id,email);}
+      catch(error) {if(error instanceof ErrorHogar&&error.status===404) return; throw error;}
+      const propio=hogar.miembros.find(m=>m.propia);
+      if(!propio) return;
+      const pendientes=await repositorio.operar(id,rs=>deudasPendientes(rs,propio.id),false);
+      if(pendientes.length) throw new ErrorHogar(`Antes de salir del piso salda tus cuentas: ${describirDeudas(pendientes,propio.id,hogar.moneda)}.`,409);
     },
     async eliminar(id,email,movimiento) {await hogares.consultar(id,email);return repositorio.operar(id,rs=>{const indice=rs.findIndex(r=>r.id===movimiento);if(indice<0) throw new ErrorHogar('El movimiento ya no existe.',404);rs.splice(indice,1);return {eliminado:true};});}
   };
