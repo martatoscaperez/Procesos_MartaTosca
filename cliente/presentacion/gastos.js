@@ -8,6 +8,7 @@ export function prepararGastos(id, hogar) {
   let movimientos=[],deudas=[],editando=null,solicitud=null,deudaActual=null,solicitudDevolucion=null,ocupado=false,revision=0;
   const boton=(texto,accion)=>{const b=nodo('button',texto);b.type='button';b.addEventListener('click',accion);return b;};
   let soloMisSaldos = false;
+  let compraOrigen;
   async function cargar() {
     const version=++revision;
     try {const datos=await solicitarHogares(ruta);if(version!==revision)return;movimientos=datos.movimientos;deudas=datos.saldos;render();$('estado-gastos').textContent='';}
@@ -47,10 +48,11 @@ export function prepararGastos(id, hogar) {
     if(!devoluciones.length)$('lista-devoluciones').append(nodo('p','Aún no hay devoluciones registradas.','ayuda-gastos'));
     for(const r of devoluciones){const fila=nodo('div','','fila-saldo');fila.append(nodo('span',r.nombreDeudor+' → '+r.nombreAcreedor+' · '+dinero(r.importe)+' · '+r.fecha),boton('Eliminar registro',async()=>{if(ocupado)return;ocupado=true;try{await solicitarHogares(ruta+'/'+r.id+'/eliminar',{});await cargar();}catch(e){$('estado-gastos').textContent=e.message;}finally{ocupado=false;}}));$('lista-devoluciones').append(fila);}
   }
-  function abrir(gasto=null) {
+  function abrir(gasto=null, compra=null) {
+    compraOrigen = compra;
     editando=gasto;solicitud=gasto?.id||crypto.randomUUID();form.reset();$('error-gasto').textContent='';
     $('titulo-dialogo-gasto').textContent=(gasto?'Editar gasto':'Añadir gasto')+' · '+hogar.moneda;
-    form.elements.concepto.value=gasto?.concepto||'';form.elements.importe.value=gasto?decimal(gasto.importe):'';
+    form.elements.concepto.value=gasto?.concepto||compra?.concepto||'';form.elements.importe.value=gasto?decimal(gasto.importe):'';
     const hoy=new Date();form.elements.fecha.value=gasto?.fecha||new Intl.DateTimeFormat('sv-SE').format(hoy);
     form.elements.pagador.replaceChildren(...hogar.miembros.map(m=>new Option(m.nombre,m.id,false,m.id===(gasto?.pagador||hogar.miembros.find(m=>m.propia)?.id))));
     // Preserve exact allocations when reopening an existing expense.
@@ -66,7 +68,8 @@ export function prepararGastos(id, hogar) {
   $('nuevo-gasto').addEventListener('click',()=>abrir());$('cancelar-gasto').addEventListener('click',()=>{if(!ocupado)dialogo.close();});
   form.addEventListener('submit',async e=>{e.preventDefault();if(ocupado)return;ocupado=true;const guardar=form.querySelector('[type=submit]');guardar.disabled=true;
     const datos=Object.fromEntries(new FormData(form));datos.id=solicitud;datos.nuevo=!editando;datos.tipo='gasto';datos.personalizado=form.elements.modo.value==='personalizado';datos.reparto=[...$('participantes-gasto').children].filter(f=>f.querySelector('input').checked).map(f=>{const [c,i]=f.querySelectorAll('input');return {id:c.value,importe:i.value};});
-    try{await solicitarHogares(ruta,datos);dialogo.close();await cargar();}catch(e){$('error-gasto').textContent=e.message;}finally{ocupado=false;guardar.disabled=false;}
+    if (compraOrigen) datos.compra = { lista: compraOrigen.lista, productos: compraOrigen.productos };
+    try{await solicitarHogares(ruta,datos);dialogo.close();await cargar();if(compraOrigen) compraOrigen.alGuardar();}catch(e){$('error-gasto').textContent=e.message;}finally{ocupado=false;guardar.disabled=false;}
   });
   $('cancelar-devolucion').addEventListener('click',()=>{if(!ocupado)$('dialogo-devolucion').close();});
   devolucion.addEventListener('submit',async e=>{e.preventDefault();if(ocupado)return;ocupado=true;const b=devolucion.querySelector('[type=submit]');b.disabled=true;
@@ -86,4 +89,5 @@ export function prepararGastos(id, hogar) {
   window.addEventListener('focus',()=>{if(['#gastos','#inicio',''].includes(location.hash)&&!ocupado)cargar();});
   for(const d of [dialogo,$('dialogo-devolucion')])d.addEventListener('cancel',e=>{if(ocupado)e.preventDefault();});
   cargar();
+  return compra => { if (!ocupado) abrir(null, compra); };
 }

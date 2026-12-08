@@ -6,6 +6,9 @@ export function prepararLoteria(id, miembros, actualizar) {
   let solicitud;
   let ocupado = false;
   let titulos = [];
+  let vistaPrevia;
+  const resultado = porId('resultado-sorteo');
+  const confirmar = porId('confirmar-sorteo');
   const nombre = porId('titulo-loteria');
   function pintarBorrador() {
     porId('borrador-loteria').replaceChildren(...titulos.map((titulo, indice) => {
@@ -70,16 +73,17 @@ export function prepararLoteria(id, miembros, actualizar) {
     }
     solicitud ??= crypto.randomUUID();
     ocupado = true;
-    estado.textContent = 'Repartiendo y guardando las tareas…';
+    estado.textContent = 'Preparando el reparto…';
     for (const campo of formulario.querySelectorAll('input, textarea, button')) campo.disabled = true;
     try {
-      const resultado = await solicitarHogares(`/${id}/tareas/sortear`, {
-        solicitud, titulos, participantes, limite: porId('limite-loteria').value
-      });
+      const datos = { solicitud, titulos: [...titulos], participantes, limite: porId("limite-loteria").value };
+      const reparto = await solicitarHogares(`/${id}/tareas/sortear/previsualizar`, datos);
+      vistaPrevia = datos;
+      porId("error-sorteo").textContent = "";
       porId('resultado-loteria').replaceChildren();
       porId('reparto-por-persona').replaceChildren(...participantes.map(participante => {
         const miembro = miembros.find(actual => actual.id === participante);
-        const tareas = resultado.filter(tarea => tarea.responsable === participante);
+        const tareas = reparto.filter(tarea => tarea.responsable === participante);
         const grupo = document.createElement('section');
         const titulo = document.createElement('h3');
         titulo.textContent = `${miembro.nombre} · ${tareas.length} ${tareas.length === 1 ? 'tarea' : 'tareas'}`;
@@ -99,16 +103,32 @@ export function prepararLoteria(id, miembros, actualizar) {
       }));
       porId('resultado-sorteo').showModal();
       porId('titulo-resultado-sorteo').focus();
-      estado.textContent = 'Tareas asignadas. Ya puedes consultarlas en Ver Tareas.';
-      titulos = [];
-      pintarBorrador();
-      solicitud = null;
-      actualizar();
+      estado.textContent = '';
     } catch (error) {
       estado.textContent = error.message;
     } finally {
       ocupado = false;
       for (const campo of formulario.querySelectorAll('input, textarea, button')) campo.disabled = false;
+    }
+  });
+  resultado.addEventListener('cancel', evento => { if (ocupado) evento.preventDefault(); });
+  porId('cancelar-sorteo').addEventListener('click', () => { if (!ocupado) resultado.close(); });
+  confirmar.addEventListener('click', async () => {
+    if (ocupado || !vistaPrevia) return;
+    ocupado = confirmar.disabled = true;
+    try {
+      await solicitarHogares(`/${id}/tareas/sortear`, vistaPrevia);
+      resultado.close();
+      vistaPrevia = null;
+      titulos = [];
+      solicitud = null;
+      pintarBorrador();
+      porId('estado-loteria').textContent = 'Tareas asignadas. Ya puedes consultarlas en Ver Tareas.';
+      actualizar();
+    } catch (error) {
+      porId('error-sorteo').textContent = error.message;
+    } finally {
+      ocupado = confirmar.disabled = false;
     }
   });
   function estadoPendiente() {

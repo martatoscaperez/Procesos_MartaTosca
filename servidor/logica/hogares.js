@@ -77,7 +77,7 @@ export function crearServicioHogares(repositorio, reloj = () => new Date()) {
         throw new ErrorHogar('No se encontró esa tarea pendiente en tu piso.', 404);
       }
     },
-    async sortearTareas(id, email, datos) {
+    async sortearTareas(id, email, datos, { previsualizar = false } = {}) {
       const hogar = await this.consultar(id, email);
       validarId(datos.solicitud);
       if (!Array.isArray(datos.titulos) || !datos.titulos.length || datos.titulos.length > 200 ||
@@ -103,7 +103,7 @@ export function crearServicioHogares(repositorio, reloj = () => new Date()) {
           titulo: tarea.titulo, limite: datos.limite || null, responsable: miembros[indice % miembros.length]
         };
       });
-      if (!await repositorio.crearSorteo(id, email, tareas)) {
+      if (!previsualizar && !await repositorio.crearSorteo(id, email, tareas)) {
         throw new ErrorHogar('Los participantes han cambiado. Revisa el piso y vuelve a intentarlo.', 409);
       }
       return tareas.map(tarea => ({ ...tarea, nombre: hogar.miembros.find(miembro => miembro.id === tarea.responsable).nombre }));

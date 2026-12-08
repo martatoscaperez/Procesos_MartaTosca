@@ -86,3 +86,57 @@ test('la API de abandonar responde 409 con saldo pendiente y deja salir tras sal
   assert.equal(respuesta.status,200);
   assert.deepEqual(await hogares.listar('ana@example.com'),[]);
 });
+
+test('borrar una devolución no vuelve a crear deuda para quien ya salió', async () => {
+  const { finanzas, gastar, crear, devolver } = prepararPiso();
+  const { id } = await crear();
+  await gastar(id, 'marta', '10');
+  await devolver(id, '5');
+  const estado = await finanzas.consultar(id, 'marta@example.com');
+  const devolucion = estado.movimientos.find(m => m.tipo === 'devolucion');
+  await finanzas.abandonar(id, 'ana@example.com');
+  await assert.rejects(finanzas.eliminar(id, 'marta@example.com', devolucion.id), { status: 409 });
+  assert.deepEqual((await finanzas.consultar(id, 'marta@example.com')).saldos, []);
+});
+
+test('la previsualización no guarda tareas y la confirmación conserva el mismo reparto', async () => {
+  const { hogares, crear } = prepararPiso();
+  const { id } = await crear();
+  const email = 'marta@example.com';
+  const { miembros } = await hogares.consultar(id, email);
+  const datos = {
+    solicitud: randomUUID(),
+    titulos: ['Cocina', 'Salón', 'Baño'],
+    participantes: miembros.map(m => m.id)
+  };
+  const antes = await hogares.tareas(id, email);
+  const vista = await hogares.sortearTareas(id, email, datos, { previsualizar: true });
+  assert.deepEqual(await hogares.tareas(id, email), antes);
+  assert.deepEqual(await hogares.sortearTareas(id, email, datos), vista);
+});
+
+test('solo un gasto puede registrar los mismos productos comprados', async () => {
+  const { hogares, finanzas, crear } = prepararPiso();
+  const { id } = await crear();
+  const email = 'marta@example.com';
+  const lista = randomUUID();
+  const producto = randomUUID();
+  await hogares.crearListaCompra(id, email, { id: lista, nombre: 'Supermercado' });
+  await hogares.agregarProductoCompra(id, email, lista, { id: producto, nombre: 'Pan', cantidad: '1' });
+  await hogares.modificarProductoCompra(id, email, lista, producto, true);
+  const { miembros } = await hogares.consultar(id, email);
+  const datos = {
+    id: randomUUID(), nuevo: true, tipo: 'gasto', concepto: 'Compra', importe: '12',
+    fecha: '2026-11-13', pagador: miembros.find(m => m.propia).id,
+    reparto: miembros.map(m => ({ id: m.id })), compra: { lista, productos: [producto] }
+  };
+  const resultados = await Promise.allSettled([
+    finanzas.guardar(id, email, datos),
+    finanzas.guardar(id, email, { ...datos, id: randomUUID() })
+  ]);
+  assert.equal(resultados.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(resultados.find(r => r.status === 'rejected').reason.status, 409);
+  const { movimientos } = await finanzas.consultar(id, email);
+  assert.equal(movimientos.length, 1);
+  assert.deepEqual(movimientos[0].compra, datos.compra);
+});

@@ -75,6 +75,9 @@ export function crearApiHogares(servicio, finanzas, canalAvisos) {
   router.get('/:id/tareas', async (req, res) => {
     res.json(await servicio.tareas(req.params.id, req.usuario.email));
   });
+  router.post('/:id/tareas/sortear/previsualizar', async (req, res) => {
+    res.json(await servicio.sortearTareas(req.params.id, req.usuario.email, req.body ?? {}, { previsualizar: true }));
+  });
   router.post('/:id/tareas/sortear', async (req, res) => {
     res.status(201).json(await servicio.sortearTareas(req.params.id, req.usuario.email, req.body ?? {}));
   });

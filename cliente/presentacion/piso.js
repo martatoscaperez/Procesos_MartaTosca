@@ -534,8 +534,7 @@ try {
   mostrarCamposTarea();
   tareasDisponibles = true;
   prepararCalendario(id);
-  prepararCompra(id);
-  prepararGastos(id, hogar);
+  prepararCompra(id, prepararGastos(id, hogar));
   prepararNormas(id, hogar);
   prepararAvisos(id);
   cargarTareas();

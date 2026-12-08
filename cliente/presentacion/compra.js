@@ -1,6 +1,7 @@
 import { solicitarHogares } from '../comunicacion/rest.js';
 
-export function prepararCompra(id) {
+export function prepararCompra(id, abrirGasto) {
+  let contabilizados = new Map();
   const porId = nombre => document.getElementById(nombre);
   const ruta = `/${encodeURIComponent(id)}/compra`;
   const dialogo = porId('dialogo-compra');
@@ -178,6 +179,20 @@ export function prepararCompra(id) {
       agregar.append(signo, ' Añadir producto');
       agregar.addEventListener('click', () => abrir(false, lista));
       cabecera.append(titulo);
+      const incluidos = contabilizados.get(lista.id) ?? new Set();
+      const elegibles = lista.productos.filter(p => p.comprado && !incluidos.has(p.id));
+      if (elegibles.length) {
+        const convertir = document.createElement('button');
+        convertir.type = 'button';
+        convertir.textContent = `Pasar a gastos (${Math.min(elegibles.length, 200)})`;
+        convertir.addEventListener('click', () => abrirGasto({
+          lista: lista.id,
+          productos: elegibles.slice(0, 200).map(p => p.id),
+          concepto: `Compra: ${lista.nombre}`,
+          alGuardar: cargar
+        }));
+        cabecera.append(convertir);
+      }
       const productos = document.createElement('ul');
       for (const producto of lista.productos) {
         const fila = document.createElement('li');
@@ -225,6 +240,11 @@ export function prepararCompra(id) {
         unidades.className = 'cantidad-compra';
         unidades.textContent = producto.cantidad;
         fila.append(eliminar, marcar, nombre, unidades);
+        if (incluidos.has(producto.id)) {
+          const estado = document.createElement('small');
+          estado.textContent = 'Incluido en gastos';
+          fila.append(estado);
+        }
         productos.append(fila);
       }
       bloque.append(cabecera, productos);
@@ -242,8 +262,18 @@ export function prepararCompra(id) {
   async function cargar() {
     const actual = ++revision;
     try {
-      const resultado = await solicitarHogares(ruta);
+      const [resultado, gastos] = await Promise.all([
+        solicitarHogares(ruta),
+        solicitarHogares(`/${encodeURIComponent(id)}/gastos`)
+      ]);
       if (actual !== revision) return;
+      contabilizados = new Map();
+      for (const { compra } of gastos.movimientos) {
+        if (!compra) continue;
+        const ids = contabilizados.get(compra.lista) ?? new Set();
+        compra.productos.forEach(id => ids.add(id));
+        contabilizados.set(compra.lista, ids);
+      }
       listas = resultado;
       pintar();
     } catch (fallo) {

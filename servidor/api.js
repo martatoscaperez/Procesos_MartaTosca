@@ -6,6 +6,7 @@ import { prepararDatos } from './datos/preparar-datos.js';
 // y devuelve respuestas al cliente.
 import express from 'express';
 import session from 'express-session';
+import { AlmacenSesionesPostgres } from './datos/sesiones-postgres.js';
 import {
   crearServicioUsuarios,
   dominioPermitido
@@ -89,9 +90,10 @@ if (!secretoSesion || secretoSesion.trim() === '') {
 }
 
 // Conserva la sesión entre las peticiones del navegador.
-// Por ahora, las sesiones se guardan en memoria.
+// En PostgreSQL, la sesión sobrevive a reinicios y cambios de instancia.
 app.use(session({
   secret: secretoSesion,
+  ...(conexion ? { store: new AlmacenSesionesPostgres(conexion) } : {}),
   resave: false,
   saveUninitialized: false,
   cookie: {
