@@ -110,7 +110,7 @@
         </div>
 
         </div>
-<div id="panel-loteria-tareas" hidden><h2>Lotería de tareas</h2><p>Reparto aleatorio con una diferencia máxima de una tarea entre compañeros.</p><form id="formulario-loteria"><label for="titulo-loteria">Nombre de la tarea</label><input id="titulo-loteria" maxlength="100" placeholder="Limpiar la cocina"><button id="anadir-tarea-loteria" type="button">＋ Añadir tarea</button><ul id="borrador-loteria"></ul><label for="limite-loteria">Fecha límite para todas las tareas (opcional)</label><input id="limite-loteria" type="date"><fieldset><legend>Participantes</legend><div id="miembros-loteria"></div></fieldset><button type="submit">Sortear y asignar tareas</button><p id="estado-loteria" role="status"></p></form><ul id="resultado-loteria"></ul></div>
+<div id="panel-loteria-tareas" hidden><h2>Lotería de tareas</h2><p>Reparto aleatorio con una diferencia máxima de una tarea entre compañeros.</p><form id="formulario-loteria"><label for="titulo-loteria">Nombre de la tarea</label><input id="titulo-loteria" maxlength="100" placeholder="Limpiar la cocina"><button id="anadir-tarea-loteria" type="button">＋ Añadir tarea</button><ul id="borrador-loteria"></ul><label for="limite-loteria">Fecha límite para todas las tareas (opcional)</label><input id="limite-loteria" type="date"><fieldset><legend>Participantes</legend><div id="miembros-loteria"></div></fieldset><button type="submit">Previsualizar reparto</button><p id="estado-loteria" role="status"></p></form><ul id="resultado-loteria"></ul></div>
 <div id="panel-ver-tareas">
         <div class="columna-lista-tareas">
         <div class="filtros-tareas" aria-label="Filtrar tareas">
@@ -253,9 +253,9 @@
   </dialog>
   <dialog id="resultado-sorteo" aria-labelledby="titulo-resultado-sorteo">
     <h2 id="titulo-resultado-sorteo" tabindex="-1">¡Así quedan las tareas!</h2>
-    <p>El reparto ya está guardado. Cada compañero puede consultar sus tareas en «Ver Tareas».</p>
+    <p>Comprueba el reparto antes de guardar. Puedes volver a editar la lista.</p>
     <div id="reparto-por-persona"></div>
-    <form method="dialog"><button type="submit">Entendido</button></form>
+    <p id="error-sorteo" role="status"></p><button id="cancelar-sorteo" type="button">Volver a editar</button><button id="confirmar-sorteo" type="button">Confirmar asignación</button>
   </dialog>
   <dialog id="confirmar-abandono" aria-labelledby="titulo-abandono">
     <h2 id="titulo-abandono">¿Abandonar este piso?</h2>

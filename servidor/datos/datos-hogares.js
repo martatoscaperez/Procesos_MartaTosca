@@ -430,11 +430,11 @@ export function crearRepositorioHogaresPostgres(conexion) {
         return invitacion.hogar_id;
       });
     },
-    abandonar(id, email) {
+    abandonar(id, email, antesDeSalir) {
       return enTransaccion(conexion, async cliente => {
-        await cliente.query('SELECT id FROM public.hogares WHERE id=$1 FOR UPDATE', [id]);
+        const { rows: [hogar] } = await cliente.query('SELECT id,moneda FROM public.hogares WHERE id=$1 FOR UPDATE', [id]);
         const { rows: [membresia] } = await cliente.query(
-          'SELECT rol FROM public.membresias_hogar WHERE hogar_id=$1 AND usuario_email=$2', [id, email]
+          'SELECT id,rol FROM public.membresias_hogar WHERE hogar_id=$1 AND usuario_email=$2', [id, email]
         );
         if (!membresia) return;
         if (membresia.rol === 'administrador') {
@@ -445,6 +445,9 @@ export function crearRepositorioHogaresPostgres(conexion) {
           );
           if (!rowCount) return 'administrador';
         }
+        // La comprobación previa usa esta misma transacción, con el piso ya bloqueado,
+        // para que ningún gasto pueda colarse entre la comprobación y la baja.
+        if (antesDeSalir) await antesDeSalir({ miembro: membresia.id, moneda: hogar.moneda }, cliente);
         await cliente.query('DELETE FROM public.membresias_hogar WHERE hogar_id=$1 AND usuario_email=$2', [id, email]);
       });
     },
@@ -744,10 +747,11 @@ export function crearRepositorioHogaresMemoria(usuarios) {
       if (!hogar.miembros.has(email)) hogar.miembros.set(email, 'miembro');
       return hogar.id;
     },
-    async abandonar(id, email) {
+    async abandonar(id, email, antesDeSalir) {
       const hogar = hogares.get(id);
-      if (!hogar) return;
+      if (!hogar?.miembros.has(email)) return;
       if (hogar.miembros.get(email) === 'administrador') return 'administrador';
+      if (antesDeSalir) await antesDeSalir({ miembro: idMiembro(id, email), moneda: hogar.moneda });
       hogar.miembros.delete(email);
     },
     async renovar(id, email, invitacion) {

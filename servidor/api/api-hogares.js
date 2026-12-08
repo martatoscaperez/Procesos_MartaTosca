@@ -68,11 +68,15 @@ export function crearApiHogares(servicio, finanzas, canalAvisos) {
     res.json(await servicio.editarPerfil(req.params.id, req.usuario.email, req.body));
   });
   router.post('/:id/abandonar', async (req, res) => {
-    await servicio.abandonar(req.params.id, req.usuario.email);
+    if (finanzas) await finanzas.abandonar(req.params.id, req.usuario.email);
+    else await servicio.abandonar(req.params.id, req.usuario.email);
     res.json({ abandonado: true });
   });
   router.get('/:id/tareas', async (req, res) => {
     res.json(await servicio.tareas(req.params.id, req.usuario.email));
+  });
+  router.post('/:id/tareas/sortear/previsualizar', async (req, res) => {
+    res.json(await servicio.sortearTareas(req.params.id, req.usuario.email, req.body ?? {}, { previsualizar: true }));
   });
   router.post('/:id/tareas/sortear', async (req, res) => {
     res.status(201).json(await servicio.sortearTareas(req.params.id, req.usuario.email, req.body ?? {}));

@@ -77,7 +77,7 @@ export function crearServicioHogares(repositorio, reloj = () => new Date()) {
         throw new ErrorHogar('No se encontró esa tarea pendiente en tu piso.', 404);
       }
     },
-    async sortearTareas(id, email, datos) {
+    async sortearTareas(id, email, datos, { previsualizar = false } = {}) {
       const hogar = await this.consultar(id, email);
       validarId(datos.solicitud);
       if (!Array.isArray(datos.titulos) || !datos.titulos.length || datos.titulos.length > 200 ||
@@ -103,7 +103,7 @@ export function crearServicioHogares(repositorio, reloj = () => new Date()) {
           titulo: tarea.titulo, limite: datos.limite || null, responsable: miembros[indice % miembros.length]
         };
       });
-      if (!await repositorio.crearSorteo(id, email, tareas)) {
+      if (!previsualizar && !await repositorio.crearSorteo(id, email, tareas)) {
         throw new ErrorHogar('Los participantes han cambiado. Revisa el piso y vuelve a intentarlo.', 409);
       }
       return tareas.map(tarea => ({ ...tarea, nombre: hogar.miembros.find(miembro => miembro.id === tarea.responsable).nombre }));
@@ -341,9 +341,10 @@ export function crearServicioHogares(repositorio, reloj = () => new Date()) {
         throw new ErrorHogar('Solo puedes comentar fotos de tareas completadas de tu piso.', 404);
       }
     },
-    async abandonar(id, email) {
+    // antesDeSalir se ejecuta en la misma operación que la baja, con el piso ya bloqueado.
+    async abandonar(id, email, antesDeSalir) {
       validarId(id);
-      const resultado = await repositorio.abandonar(id, email);
+      const resultado = await repositorio.abandonar(id, email, antesDeSalir);
       if (resultado === 'administrador') {
         throw new ErrorHogar('El piso necesita un administrador. Para salir, otro miembro debe asumir ese rol.', 409);
       }
