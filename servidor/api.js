@@ -25,6 +25,10 @@ import { crearApiHogares } from './api/api-hogares.js';
 
 // Creamos la aplicación Express.
 const app = express();
+const enProduccion = process.env.NODE_ENV === 'production';
+
+// Cloud Run termina HTTPS en el proxy que está delante de Express.
+if (enProduccion) app.set('trust proxy', 1);
 
 // Las pruebas usan memoria; la aplicación utiliza PostgreSQL.
 const usarMemoria = process.env.NODE_ENV === 'test';
@@ -97,7 +101,7 @@ app.use(session({
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
-    secure: false,
+    secure: enProduccion,
     maxAge: 1000 * 60 * 60
   }
 }));

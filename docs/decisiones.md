@@ -112,7 +112,7 @@ La identidad de sesión se guarda mediante `express-session` en memoria del proc
 
 **Motivo:** mantener una solución sencilla para el alcance entregado y comprobar permisos con cuentas reales.
 
-**Alternativa y coste:** persistir sesiones en PostgreSQL o Redis permitiría conservarlas al reiniciar y facilitaría el escalado, pero no está implementado. Al reiniciar o sustituir la instancia puede ser necesario volver a entrar. La configuración actual no activa la marca `Secure` de la cookie; el servicio público utiliza HTTPS. No se presenta este diseño como una solución de sesión distribuida.
+**Alternativa y coste:** persistir sesiones en PostgreSQL o Redis permitiría conservarlas al reiniciar y facilitaría el escalado, pero no está implementado. Al reiniciar o sustituir la instancia puede ser necesario volver a entrar. En producción, la cookie de sesión lleva la marca `Secure`. Express confía en un salto de proxy para reconocer el HTTPS que termina en Cloud Run. En desarrollo y pruebas se mantiene la compatibilidad con HTTP local. No se presenta este diseño como una solución de sesión distribuida.
 
 **Evidencia:** [configuración de sesión](../servidor/api.js), [pruebas HTTP](../pruebas/sesion.test.js) y [límites de arquitectura](arquitectura.md#avisos-y-límites-operativos).
 
